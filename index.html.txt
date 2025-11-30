@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PDF & Text to Video Converter</title>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useRef } = React;
+
+        // Lucide Icons as SVG components
+        const Video = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z" />
+            </svg>
+        );
+
+        const Download = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+        );
+
+        const Play = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+        );
+
+        const Upload = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
+            </svg>
+        );
+
+        const Sparkles = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+            </svg>
+        );
+
+        const Type = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+            </svg>
+        );
+
+        const FileText = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+        );
+
+        const Zap = ({ className }) => (
+            <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
+            </svg>
+        );
+
+        function TextToVideoConverter() {
+            const [inputMode, setInputMode] = useState('text');
+            const [text, setText] = useState('');
+            const [pdfFile, setPdfFile] = useState(null);
+            const [format, setFormat] = useState('landscape');
+            const [processing, setProcessing] = useState(false);
+            const [videoUrl, setVideoUrl] = useState(null);
+            const [progress, setProgress] = useState(0);
+            const [extracting, setExtracting] = useState(false);
+            const canvasRef = useRef(null);
+            const animationRef = useRef(null);
+            const fileInputRef = useRef(null);
+
+            const handlePdfUpload = async (e) => {
+                const file = e.target.files[0];
+                if (file && file.type === 'application/pdf') {
+                    setPdfFile(file);
+                    setExtracting(true);
+                    
+                    try {
+                        const fileData = await file.arrayBuffer();
+                        const extractedText = await extractTextFromPDF(fileData);
+                        setText(extractedText);
+                        setExtracting(false);
+                    } catch (error) {
+                        alert('Error reading PDF. Please try a different file or type text manually.');
+                        console.error(error);
+                        setExtracting(false);
+                    }
+                } else {
+                    alert('Please upload a valid PDF file');
+                }
+            };
+
+            const extractTextFromPDF = async (arrayBuffer) => {
+                try {
+                    const uint8Array = new Uint8Array(arrayBuffer);
+                    const text = new TextDecoder('utf-8').decode(uint8Array);
+                    
+                    const textMatches = text.match(/\(([^)]+)\)/g);
+                    if (textMatches) {
+                        return textMatches
+                            .map(match => match.replace(/[()]/g, ''))
+                            .join(' ')
+                            .replace(/\\n/g, ' ')
+                            .replace(/\s+/g, ' ')
+                            .trim();
+                    }
+                    
+                    const readable = text.replace(/[^\x20-\x7E\n]/g, '').trim();
+                    return readable || 'Unable to extract text from PDF. Please try typing your text manually.';
+                } catch (error) {
+                    throw new Error('PDF parsing failed');
+                }
+            };
+
+            const createVideoWithAnimation = async () => {
+                if (!text.trim()) {
+                    alert('Please enter or upload some text first!');
+                    return;
+                }
+
+                setProcessing(true);
+                setProgress(0);
+                setVideoUrl(null);
+
+                const canvas = canvasRef.current;
+                const ctx = canvas.getContext('2d');
+                
+                const dimensions = format === 'landscape' 
+                    ? { width: 1920, height: 1080 }
+                    : { width: 1080, height: 1920 };
+                
+                canvas.width = dimensions.width;
+                canvas.height = dimensions.height;
+
+                const wordCount = text.split(' ').length;
+                const durationSeconds = Math.max(5, Math.ceil((wordCount / 150) * 60));
+                const fps = 30;
+                const totalFrames = durationSeconds * fps;
+
+                const words = text.split(' ');
+                const wordsPerScreen = format === 'landscape' ? 10 : 8;
+
+                const stream = canvas.captureStream(fps);
+                const mediaRecorder = new MediaRecorder(stream, {
+                    mimeType: 'video/webm;codecs=vp9',
+                    videoBitsPerSecond: 5000000
+                });
+
+                const chunks = [];
+                mediaRecorder.ondataavailable = (e) => {
+                    if (e.data.size > 0) chunks.push(e.data);
+                };
+
+                mediaRecorder.onstop = () => {
+                    const blob = new Blob(chunks, { type: 'video/webm' });
+                    const url = URL.createObjectURL(blob);
+                    setVideoUrl(url);
+                    setProcessing(false);
+                    setProgress(100);
+                };
+
+                mediaRecorder.start();
+
+                let frameCount = 0;
+
+                const wrapText = (ctx, text, maxWidth) => {
+                    const words = text.split(' ');
+                    const lines = [];
+                    let currentLine = '';
+
+                    words.forEach(word => {
+                        const testLine = currentLine + word + ' ';
+                        const metrics = ctx.measureText(testLine);
+                        if (metrics.width > maxWidth && currentLine !== '') {
+                            lines.push(currentLine.trim());
+                            currentLine = word + ' ';
+                        } else {
+                            currentLine = testLine;
+                        }
+                    });
+                    
+                    if (currentLine) {
+                        lines.push(currentLine.trim());
+                    }
+                    
+                    return lines;
+                };
+
+                const animate = () => {
+                    frameCount++;
+                    const progressPercent = (frameCount / totalFrames) * 100;
+                    setProgress(Math.min(95, progressPercent));
+
+                    const time = frameCount / fps;
+                    const hue1 = (time * 20) % 360;
+                    const hue2 = (hue1 + 60) % 360;
+                    
+                    const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+                    gradient.addColorStop(0, `hsl(${hue1}, 70%, 50%)`);
+                    gradient.addColorStop(0.5, `hsl(${hue2}, 70%, 45%)`);
+                    gradient.addColorStop(1, `hsl(${(hue1 + 120) % 360}, 70%, 50%)`);
+                    ctx.fillStyle = gradient;
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                    for (let i = 0; i < 30; i++) {
+                        const angle = (time + i) * 0.5;
+                        const radius = 100 + i * 20;
+                        const x = canvas.width / 2 + Math.cos(angle) * radius;
+                        const y = canvas.height / 2 + Math.sin(angle) * radius;
+                        const size = 20 + Math.sin(time * 2 + i) * 10;
+                        
+                        ctx.fillStyle = `rgba(255, 255, 255, ${0.1 + Math.sin(time + i) * 0.05})`;
+                        ctx.beginPath();
+                        ctx.arc(x, y, size, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+
+                    const currentWordIndex = Math.floor((frameCount / totalFrames) * words.length);
+                    const displayWords = words.slice(
+                        Math.max(0, currentWordIndex - wordsPerScreen),
+                        currentWordIndex + 1
+                    ).join(' ');
+
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.98)';
+                    ctx.strokeStyle = 'rgba(0, 0, 0, 0.4)';
+                    ctx.lineWidth = 4;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    
+                    const fontSize = format === 'landscape' ? 64 : 72;
+                    ctx.font = `bold ${fontSize}px 'Arial', 'Segoe UI', sans-serif`;
+
+                    const maxWidth = canvas.width * 0.85;
+                    const lineHeight = fontSize * 1.5;
+                    const lines = wrapText(ctx, displayWords, maxWidth);
+                    
+                    const totalHeight = lines.length * lineHeight;
+                    let y = (canvas.height - totalHeight) / 2 + lineHeight / 2;
+
+                    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
+                    ctx.shadowBlur = 20;
+                    ctx.shadowOffsetX = 0;
+                    ctx.shadowOffsetY = 4;
+
+                    lines.forEach((line, index) => {
+                        const fadeIn = Math.min(1, (frameCount % 30) / 20);
+                        ctx.globalAlpha = index === lines.length - 1 ? fadeIn : 1;
+                        
+                        ctx.strokeText(line, canvas.width / 2, y);
+                        ctx.fillText(line, canvas.width / 2, y);
+                        y += lineHeight;
+                    });
+
+                    ctx.shadowBlur = 0;
+                    ctx.globalAlpha = 1;
+
+                    const barWidth = canvas.width * 0.6;
+                    const barHeight = 10;
+                    const barX = (canvas.width - barWidth) / 2;
+                    const barY = canvas.height - 80;
+                    
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+                    ctx.fillRect(barX, barY, barWidth, barHeight);
+                    
+                    ctx.fillStyle = '#ffffff';
+                    ctx.fillRect(barX, barY, barWidth * (frameCount / totalFrames), barHeight);
+
+                    if (frameCount < totalFrames) {
+                        animationRef.current = requestAnimationFrame(animate);
+                    } else {
+                        mediaRecorder.stop();
+                    }
+                };
+
+                animate();
+            };
+
+            const downloadVideo = () => {
+                if (videoUrl) {
+                    const a = document.createElement('a');
+                    a.href = videoUrl;
+                    a.download = `video-${Date.now()}.webm`;
+                    a.click();
+                }
+            };
+
+            const stopProcessing = () => {
+                if (animationRef.current) {
+                    cancelAnimationFrame(animationRef.current);
+                }
+                setProcessing(false);
+            };
+
+            return (
+                <div className="min-h-screen bg-gradient-to-br from-purple-600 via-pink-500 to-red-500 p-4">
+                    <div className="max-w-6xl mx-auto">
+                        <div className="text-center mb-8 pt-8">
+                            <div className="flex items-center justify-center gap-3 mb-4">
+                                <Zap className="w-12 h-12 text-yellow-300" />
+                                <h1 className="text-5xl font-bold text-white">PDF & Text to Video</h1>
+                            </div>
+                            <p className="text-white text-xl opacity-90">
+                                Upload PDF or type text - Create stunning videos instantly!
+                            </p>
+                        </div>
+
+                        <div className="grid lg:grid-cols-2 gap-6">
+                            <div className="bg-white rounded-3xl shadow-2xl p-8">
+                                <div className="flex items-center gap-3 mb-6">
+                                    <Sparkles className="w-6 h-6 text-purple-600" />
+                                    <h2 className="text-3xl font-bold text-gray-800">Input Content</h2>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-3 mb-6">
+                                    <button
+                                        onClick={() => setInputMode('text')}
+                                        className={`p-4 rounded-xl border-2 font-semibold transition-all flex items-center justify-center gap-2 ${
+                                            inputMode === 'text'
+                                                ? 'border-purple-600 bg-purple-100 text-purple-700'
+                                                : 'border-gray-300 text-gray-600 hover:border-purple-400'
+                                        }`}
+                                    >
+                                        <Type className="w-5 h-5" />
+                                        Type Text
+                                    </button>
+                                    <button
+                                        onClick={() => setInputMode('pdf')}
+                                        className={`p-4 rounded-xl border-2 font-semibold transition-all flex items-center justify-center gap-2 ${
+                                            inputMode === 'pdf'
+                                                ? 'border-purple-600 bg-purple-100 text-purple-700'
+                                                : 'border-gray-300 text-gray-600 hover:border-purple-400'
+                                        }`}
+                                    >
+                                        <FileText className="w-5 h-5" />
+                                        Upload PDF
+                                    </button>
+                                </div>
+
+                                {inputMode === 'pdf' && (
+                                    <div className="mb-6">
+                                        <input
+                                            ref={fileInputRef}
+                                            type="file"
+                                            accept=".pdf"
+                                            onChange={handlePdfUpload}
+                                            className="hidden"
+                                        />
+                                        <button
+                                            onClick={() => fileInputRef.current?.click()}
+                                            disabled={extracting}
+                                            className="w-full p-8 border-4 border-dashed border-purple-300 rounded-2xl hover:border-purple-500 hover:bg-purple-50 transition-all flex flex-col items-center gap-3 text-gray-600 hover:text-purple-700"
+                                        >
+                                            <Upload className="w-12 h-12" />
+                                            <div className="text-center">
+                                                <p className="font-semibold text-lg">
+                                                    {extracting ? 'Extracting text...' : pdfFile ? pdfFile.name : 'Click to upload PDF'}
+                                                </p>
+                                                <p className="text-sm opacity-70 mt-1">
+                                                    {extracting ? 'Please wait...' : 'PDF will be converted to text automatically'}
+                                                </p>
+                                            </div>
+                                        </button>
+                                        
+                                        {extracting && (
+                                            <div className="mt-4">
+                                                <div className="w-full bg-gray-200 rounded-full h-2 overflow-hidden">
+                                                    <div className="bg-purple-600 h-full animate-pulse" style={{ width: '70%' }} />
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
+                                
+                                <textarea
+                                    value={text}
+                                    onChange={(e) => setText(e.target.value)}
+                                    placeholder={inputMode === 'pdf' 
+                                        ? "Text from PDF will appear here... Or type/edit manually" 
+                                        : "Type or paste your text here...\n\nExample: Welcome to my channel! Today we'll explore amazing places around the world."
+                                    }
+                                    className="w-full h-56 p-5 border-2 border-purple-200 rounded-2xl focus:border-purple-500 focus:ring-4 focus:ring-purple-100 outline-none resize-none text-gray-700 text-lg leading-relaxed"
+                                />
+
+                                <div className="mt-6 p-4 bg-blue-50 rounded-xl border-2 border-blue-200">
+                                    <p className="text-sm text-blue-800">
+                                        <strong>💡 Tip:</strong> Longer text = Longer video. ~150 words per minute.
+                                        {text && ` Current: ${text.split(' ').length} words`}
+                                    </p>
+                                </div>
+
+                                <div className="mt-6">
+                                    <label className="block text-lg font-semibold text-gray-800 mb-4">
+                                        📱 Video Format
+                                    </label>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <button
+                                            onClick={() => setFormat('landscape')}
+                                            className={`p-6 rounded-2xl border-4 font-semibold transition-all transform hover:scale-105 ${
+                                                format === 'landscape'
+                                                    ? 'border-purple-600 bg-purple-100 text-purple-700 shadow-lg'
+                                                    : 'border-gray-300 text-gray-600 hover:border-purple-400'
+                                            }`}
+                                        >
+                                            <div className="text-4xl mb-2">🖥️</div>
+                                            <div className="text-lg">Landscape</div>
+                                            <div className="text-sm mt-1 opacity-70">YouTube • 16:9</div>
+                                        </button>
+                                        <button
+                                            onClick={() => setFormat('portrait')}
+                                            className={`p-6 rounded-2xl border-4 font-semibold transition-all transform hover:scale-105 ${
+                                                format === 'portrait'
+                                                    ? 'border-purple-600 bg-purple-100 text-purple-700 shadow-lg'
+                                                    : 'border-gray-300 text-gray-600 hover:border-purple-400'
+                                            }`}
+                                        >
+                                            <div className="text-4xl mb-2">📱</div>
+                                            <div className="text-lg">Portrait</div>
+                                            <div className="text-sm mt-1 opacity-70">Reels • 9:16</div>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <button
+                                    onClick={createVideoWithAnimation}
+                                    disabled={processing || !text.trim() || extracting}
+                                    className="w-full mt-8 bg-gradient-to-r from-purple-600 via-pink-600 to-red-600 text-white py-5 rounded-2xl font-bold text-xl hover:shadow-2xl disabled:opacity-50 disabled:cursor-not-allowed transition-all transform hover:scale-105 flex items-center justify-center gap-3"
+                                >
+                                    {processing ? (
+                                        <>
+                                            <div className="w-6 h-6 border-4 border-white border-t-transparent rounded-full animate-spin" />
+                                            Creating... {Math.round(progress)}%
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Play className="w-6 h-6" />
+                                            Create Video Now!
+                                        </>
+                                    )}
+                                </button>
+
+                                {processing && (
+                                    <button
+                                        onClick={stopProcessing}
+                                        className="w-full mt-3 bg-red-500 text-white py-3 rounded-xl font-semibold hover:bg-red-600 transition-all"
+                                    >
+                                        Stop
+                                    </button>
+                                )}
+                            </div>
+
+                            <div className="bg-white rounded-3xl shadow-2xl p-8">
+                                <div className="flex items-center justify-between mb-6">
+                                    <div className="flex items-center gap-3">
+                                        <Video className="w-6 h-6 text-purple-600" />
+                                        <h2 className="text-3xl font-bold text-gray-800">Preview</h2>
+                                    </div>
+                                    {videoUrl && (
+                                        <span className="px-4 py-2 bg-green-100 text-green-700 rounded-full text-sm font-semibold">
+                                            ✓ Ready
+                                        </span>
+                                    )}
+                                </div>
+
+                                <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl overflow-hidden aspect-video flex items-center justify-center shadow-inner">
+                                    {videoUrl ? (
+                                        <video
+                                            src={videoUrl}
+                                            controls
+                                            className="w-full h-full object-contain"
+                                        />
+                                    ) : (
+                                        <div className="text-center p-10">
+                                            <div className="relative">
+                                                <Video className="w-20 h-20 text-gray-600 mx-auto mb-6 animate-pulse" />
+                                                {processing && (
+                                                    <div className="absolute inset-0 flex items-center justify-center">
+                                                        <div className="w-24 h-24 border-4 border-purple-500 border-t-transparent rounded-full animate-spin" />
+                                                    </div>
+                                                )}
+                                            </div>
+                                            <p className="text-gray-400 text-lg font-medium">
+                                                {processing ? 'Generating your video...' : 'Your video will appear here'}
+                                            </p>
+                                            {processing && (
+                                                <div className="mt-6 mx-auto max-w-xs">
+                                                    <div className="w-full bg-gray-700 rounded-full h-3 overflow-hidden">
+                                                        <div
+                                                            className="bg-gradient-to-r from-purple-500 via-pink-500 to-red-500 h-full transition-all duration-300"
+                                                            style={{ width: `${progress}%` }}
+                                                        />
+                                                    </div>
+                                                    <p className="text-gray-500 text-sm mt-2">{Math.round(progress)}% complete</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {videoUrl && (
+                                    <div className="mt-6 space-y-3">
+                                        <button
+                                            onClick={downloadVideo}
+                                            className="w-full bg-gradient-to-r from-green-500 to-emerald-600 text-white py-5 rounded-2xl font-bold text-xl hover:shadow-2xl transition-all transform hover:scale-105 flex items-center justify-center gap-3"
+                                        >
+                                            <Download className="w-6 h-6" />
+                                            Download Video
+                                        </button>
+                                        <button
+                                            onClick={() => {
+                                                setVideoUrl(null);
+                                                setProgress(0);
+                                            }}
+                                            className="w-full bg-gray-200 text-gray-700 py-3 rounded-xl font-semibold hover:bg-gray-300 transition-all"
+                                        >
+                                            Create New Video
+                                        </button>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+
+                        <div className="mt-10 bg-white/10 backdrop-blur-lg rounded-3xl p-8 text-white border border-white/20">
+                            <h3 className="text-2xl font-bold mb-6 text-center">✨ Amazing Features</h3>
+                            <div className="grid md:grid-cols-4 gap-6">
+                                <div className="text-center">
+                                    <div className="text-5xl mb-3">📄</div>
+                                    <h4 className="font-bold text-lg mb-2">PDF Support</h4>
+                                    <p className="text-sm opacity-90">Upload & extract text automatically</p>
+                                </div>
+                                <div className="text-center">
+                                    <div className="text-5xl mb-3">🎨</div>
+                                    <h4 className="font-bold text-lg mb-2">Beautiful Animations</h4>
+                                    <p className="text-sm opacity-90">Dynamic gradients & effects</p>
+                                </div>
+                                <div className="text-center">
+                                    <div className="text-5xl mb-3">⚡</div>
+                                    <h4 className="font-bold text-lg mb-2">Lightning Fast</h4>
+                                    <p className="text-sm opacity-90">Generate in seconds</p>
+                                </div>
+                                <div className="text-center">
+                                    <div className="text-5xl mb-3">📱</div>
+                                    <h4 className="font-bold text-lg mb-2">Multi-Format</h4>
+                                    <p className="text-sm opacity-90">All social platforms</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <canvas ref={canvasRef} style={{ display: 'none' }} />
+                    </div>
+                </div>
+            );
+        }
+
+        ReactDOM.render(<TextToVideoConverter />, document.getElementById('root'));
+    </script>
+</body>
+</html>
